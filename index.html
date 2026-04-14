@@ -1,0 +1,1329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Max Candidate Fit Assessment | MAX-BCI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;0,700;1,300;1,400&family=IBM+Plex+Sans:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #EEF1F8;
+    --bg2: #FFFFFF;
+    --navy: #0E2554;
+    --navy-dark: #071740;
+    --coral: #E8321A;
+    --coral-light: #FF5C44;
+    --coral-pale: rgba(232,50,26,0.10);
+    --teal: #009E8E;
+    --teal-light: #00C4B0;
+    --teal-pale: rgba(0,158,142,0.12);
+    --amber: #E8950A;
+    --amber-pale: rgba(232,149,10,0.13);
+    --sky: #1A6FCC;
+    --sky-pale: rgba(26,111,204,0.10);
+    --purple: #6030A8;
+    --purple-pale: rgba(96,48,168,0.11);
+    --green: #0F9E4E;
+    --text: #0E2554;
+    --text-mid: #3A5080;
+    --text-soft: #7A8FAA;
+    --border: #C8D3E8;
+    --border-focus: #1A6FCC;
+    --white: #FFFFFF;
+    --success: #0F9E4E;
+    --warn: #E8950A;
+    --danger: #D42010;
+    --card-shadow: 0 2px 18px rgba(14,37,84,0.10);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-weight: 400;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── Background blobs ── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0; z-index: 0;
+    background:
+      radial-gradient(ellipse 70% 50% at 5% 10%, rgba(67,144,212,0.10) 0%, transparent 60%),
+      radial-gradient(ellipse 50% 60% at 95% 90%, rgba(232,93,74,0.07) 0%, transparent 60%),
+      radial-gradient(ellipse 40% 40% at 50% 50%, rgba(23,160,144,0.05) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  /* ── Header ── */
+  .site-header {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+    padding: 14px 48px;
+    display: flex; align-items: center; justify-content: space-between;
+    background: rgba(255,255,255,0.92);
+    backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--border);
+    box-shadow: 0 2px 20px rgba(27,58,107,0.06);
+  }
+  .logo-block { display: flex; align-items: center; gap: 14px; }
+  .logo-mark {
+    width: 50px; height: 38px;
+    background: linear-gradient(135deg, var(--navy) 0%, var(--sky) 100%);
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'IBM Plex Sans', sans-serif; font-size: 13px; font-weight: 700;
+    color: white; letter-spacing: 2px; border-radius: 8px;
+  }
+  .logo-text { font-family: 'Cormorant Garamond', serif; font-size: 16px; font-weight: 600; letter-spacing: 1.5px; text-transform: uppercase; color: var(--navy); }
+  .logo-sub { font-size: 10px; letter-spacing: 2px; color: var(--text-soft); text-transform: uppercase; display: block; margin-top: 1px; }
+  .header-badge {
+    font-size: 10px; letter-spacing: 1.5px; color: var(--white); text-transform: uppercase;
+    background: var(--teal); border: none; padding: 6px 16px; border-radius: 20px;
+    font-weight: 700;
+  }
+
+  /* ── Progress bar ── */
+  .progress-wrap {
+    position: fixed; top: 67px; left: 0; right: 0; z-index: 99;
+    height: 5px; background: var(--border);
+  }
+  .progress-fill {
+    height: 100%; background: linear-gradient(90deg, var(--coral), var(--amber));
+    transition: width 0.5s cubic-bezier(.4,0,.2,1);
+    border-radius: 0 3px 3px 0;
+  }
+  .progress-label {
+    position: fixed; top: 79px; right: 48px; z-index: 99;
+    font-size: 10px; letter-spacing: 2px; color: var(--coral); text-transform: uppercase; font-weight: 700;
+  }
+
+  /* ── Main container ── */
+  .main { position: relative; z-index: 1; padding-top: 104px; padding-bottom: 80px; min-height: 100vh; }
+
+  /* ── Step panels ── */
+  .step { display: none; animation: fadeSlide 0.4s ease; }
+  .step.active { display: block; }
+  @keyframes fadeSlide { from { opacity:0; transform: translateY(16px); } to { opacity:1; transform:none; } }
+
+  /* ── Welcome ── */
+  .welcome-wrap { max-width: 800px; margin: 60px auto; padding: 0 32px; text-align: center; }
+  .eyebrow {
+    font-size: 11px; letter-spacing: 3px; text-transform: uppercase; color: var(--coral);
+    margin-bottom: 20px; display: block; font-weight: 700;
+  }
+  .welcome-wrap h1 {
+    font-family: 'Cormorant Garamond', serif; font-size: clamp(40px, 6vw, 68px);
+    font-weight: 400; line-height: 1.1; color: var(--navy-dark); margin-bottom: 8px;
+  }
+  .welcome-wrap h1 em { font-style: italic; color: var(--coral); }
+  .rule { width: 70px; height: 4px; background: linear-gradient(90deg, var(--coral), var(--sky)); margin: 28px auto; border-radius: 2px; }
+  .welcome-desc { font-size: 15px; line-height: 1.8; color: var(--text-mid); max-width: 560px; margin: 0 auto 44px; }
+
+  .metric-row { display: flex; justify-content: center; gap: 24px; margin-bottom: 48px; flex-wrap: wrap; }
+  .metric {
+    text-align: center; background: var(--white); padding: 20px 28px; border-radius: 16px;
+    box-shadow: var(--card-shadow); min-width: 110px; border-bottom: 4px solid transparent;
+  }
+  .metric:nth-child(1) { border-bottom-color: var(--sky); }
+  .metric:nth-child(2) { border-bottom-color: var(--coral); }
+  .metric:nth-child(3) { border-bottom-color: var(--teal); }
+  .metric-num { font-family: 'Cormorant Garamond', serif; font-size: 42px; font-weight: 400; display: block; line-height: 1; }
+  .metric:nth-child(1) .metric-num { color: var(--sky); }
+  .metric:nth-child(2) .metric-num { color: var(--coral); }
+  .metric:nth-child(3) .metric-num { color: var(--teal); }
+  .metric-lbl { font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--text-soft); margin-top: 6px; font-weight: 600; }
+
+  .notice-box {
+    background: var(--white); border: 2px solid var(--border); border-left: 6px solid var(--sky);
+    padding: 20px 24px; text-align: left; margin-bottom: 36px; border-radius: 0 8px 8px 0;
+    box-shadow: var(--card-shadow);
+  }
+  .notice-box p { font-size: 13px; line-height: 1.7; color: var(--text-mid); }
+  .notice-box p + p { margin-top: 8px; }
+
+  /* ── Buttons ── */
+  .btn-primary {
+    background: linear-gradient(135deg, var(--coral) 0%, var(--coral-light) 100%);
+    color: white; border: none; cursor: pointer;
+    font-family: 'IBM Plex Sans', sans-serif; font-size: 13px; font-weight: 700;
+    letter-spacing: 2.5px; text-transform: uppercase; padding: 17px 48px;
+    transition: all 0.25s; display: inline-block; border-radius: 6px;
+    box-shadow: 0 6px 20px rgba(232,50,26,0.38);
+  }
+  .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 10px 28px rgba(232,50,26,0.48); }
+  .btn-secondary {
+    background: var(--white); color: var(--navy); border: 2px solid var(--border); cursor: pointer;
+    font-family: 'IBM Plex Sans', sans-serif; font-size: 13px; font-weight: 500;
+    letter-spacing: 1.5px; text-transform: uppercase; padding: 14px 28px;
+    transition: all 0.25s; border-radius: 6px;
+  }
+  .btn-secondary:hover { border-color: var(--sky); color: var(--sky); }
+  .btn-row { display: flex; gap: 16px; justify-content: flex-end; margin-top: 40px; flex-wrap: wrap; }
+
+  /* ── Form sections ── */
+  .form-wrap { max-width: 780px; margin: 0 auto; padding: 0 32px; }
+  .section-head { margin-bottom: 36px; }
+  .section-head h2 {
+    font-family: 'Cormorant Garamond', serif; font-size: 34px; font-weight: 400;
+    color: var(--navy-dark); margin-bottom: 8px;
+  }
+  .section-head p { font-size: 14px; color: var(--text-mid); line-height: 1.6; }
+
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 28px; }
+  .form-grid.full { grid-template-columns: 1fr; }
+  @media(max-width: 600px) { .form-grid { grid-template-columns: 1fr; } }
+
+  .field { display: flex; flex-direction: column; gap: 7px; }
+  .field label { font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--navy); font-weight: 600; }
+  .field input, .field select, .field textarea {
+    background: var(--white); border: 1.5px solid var(--border);
+    color: var(--text); font-family: 'IBM Plex Sans', sans-serif; font-size: 14px;
+    padding: 12px 14px; outline: none; transition: border-color 0.2s; border-radius: 6px;
+    -webkit-appearance: none;
+  }
+  .field input:focus, .field select:focus, .field textarea:focus {
+    border-color: var(--sky); box-shadow: 0 0 0 3px rgba(67,144,212,0.12);
+  }
+  .field select option { background: white; color: var(--text); }
+  .field textarea { resize: vertical; min-height: 80px; }
+
+  /* ── Psychometric questions ── */
+  .q-section-label {
+    font-size: 11px; letter-spacing: 2px; text-transform: uppercase; font-weight: 700;
+    padding: 10px 16px; margin-bottom: 20px; margin-top: 36px;
+    border-radius: 6px; display: inline-block;
+  }
+  .q-section-label:first-child { margin-top: 0; }
+  .q-section-label[data-dim="Reliability & Discipline"] { background: var(--sky-pale); color: var(--sky); }
+  .q-section-label[data-dim="Analytical & Detail Orientation"] { background: var(--purple-pale); color: var(--purple); }
+  .q-section-label[data-dim="Learning Agility"] { background: var(--teal-pale); color: var(--teal); }
+  .q-section-label[data-dim="Client & Service Mindset"] { background: var(--coral-pale); color: var(--coral); }
+  .q-section-label[data-dim="Accountability & Integrity"] { background: var(--amber-pale); color: #B07D00; }
+  .q-section-label[data-dim="Initiative & Drive"] { background: rgba(39,174,96,0.10); color: var(--green); }
+  .q-section-label[data-dim="Validation"] { background: rgba(142,153,174,0.10); color: var(--text-soft); }
+
+  .question-block {
+    margin-bottom: 20px; padding: 18px 20px; background: var(--white);
+    border: 2px solid var(--border); border-left: 5px solid transparent;
+    transition: border-color 0.2s, box-shadow 0.2s; border-radius: 8px;
+    box-shadow: 0 1px 6px rgba(14,37,84,0.06);
+  }
+  .question-block.answered { border-left-color: var(--teal); border-color: rgba(0,158,142,0.35); box-shadow: 0 2px 14px rgba(0,158,142,0.12); }
+  .question-block.validation-q { border-left: 5px dashed #C8D3E8; }
+
+  .q-num { font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: var(--text-soft); margin-bottom: 6px; }
+  .q-text { font-size: 14px; line-height: 1.65; color: var(--text); margin-bottom: 14px; }
+
+  .likert-row { display: flex; gap: 6px; flex-wrap: wrap; }
+  .likert-opt { flex: 1; min-width: 80px; }
+  .likert-opt input[type=radio] { display: none; }
+  .likert-opt label {
+    display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer;
+    padding: 10px 4px; font-size: 10px; color: var(--text-soft); text-align: center; line-height: 1.3;
+    border: 1.5px solid var(--border); transition: all 0.2s; letter-spacing: 0.3px;
+    border-radius: 6px; background: var(--bg);
+  }
+  .likert-opt label .dot {
+    width: 20px; height: 20px; border: 2px solid var(--border);
+    border-radius: 50%; transition: all 0.2s; background: white;
+  }
+  .likert-opt:nth-child(1) input[type=radio]:checked + label { background: rgba(231,76,60,0.08); color: #C0392B; border-color: #E74C3C; }
+  .likert-opt:nth-child(1) input[type=radio]:checked + label .dot { background: #E74C3C; border-color: #E74C3C; }
+  .likert-opt:nth-child(2) input[type=radio]:checked + label { background: rgba(230,126,34,0.08); color: #B7770D; border-color: var(--warn); }
+  .likert-opt:nth-child(2) input[type=radio]:checked + label .dot { background: var(--warn); border-color: var(--warn); }
+  .likert-opt:nth-child(3) input[type=radio]:checked + label { background: rgba(142,153,174,0.12); color: var(--text-mid); border-color: #8E99AE; }
+  .likert-opt:nth-child(3) input[type=radio]:checked + label .dot { background: #8E99AE; border-color: #8E99AE; }
+  .likert-opt:nth-child(4) input[type=radio]:checked + label { background: rgba(67,144,212,0.10); color: var(--sky); border-color: var(--sky); }
+  .likert-opt:nth-child(4) input[type=radio]:checked + label .dot { background: var(--sky); border-color: var(--sky); }
+  .likert-opt:nth-child(5) input[type=radio]:checked + label { background: rgba(23,160,144,0.10); color: var(--teal); border-color: var(--teal); }
+  .likert-opt:nth-child(5) input[type=radio]:checked + label .dot { background: var(--teal); border-color: var(--teal); }
+  .likert-opt label:hover { background: var(--sky-pale); border-color: var(--sky); color: var(--sky); }
+
+  @media(max-width: 600px) {
+    .likert-opt label { font-size: 9px; padding: 8px 3px; }
+    .likert-opt label .dot { width: 16px; height: 16px; }
+  }
+
+  /* ── Uploads ── */
+  .upload-grid { display: grid; grid-template-columns: 1fr; gap: 16px; margin-bottom: 32px; }
+  .upload-item {
+    border: 1.5px solid var(--border); padding: 18px 22px;
+    display: flex; align-items: center; gap: 18px; background: var(--white);
+    transition: all 0.2s; border-radius: 10px; box-shadow: var(--card-shadow);
+  }
+  .upload-item.uploaded { border-color: var(--teal); background: var(--teal-pale); }
+  .upload-icon {
+    width: 44px; height: 44px; border-radius: 10px; display: flex; align-items: center;
+    justify-content: center; flex-shrink: 0; font-size: 20px;
+    background: var(--bg);
+  }
+  .upload-info { flex: 1; }
+  .upload-name { font-size: 14px; font-weight: 600; color: var(--text); margin-bottom: 3px; }
+  .upload-desc { font-size: 12px; color: var(--text-soft); }
+  .upload-status { font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: var(--text-soft); margin-bottom: 6px; }
+  .upload-item.uploaded .upload-status { color: var(--success); font-weight: 600; }
+  .upload-btn {
+    background: var(--white); border: 1.5px solid var(--border); color: var(--text-mid);
+    font-family: 'IBM Plex Sans', sans-serif; font-size: 11px; letter-spacing: 1px;
+    text-transform: uppercase; padding: 9px 18px; cursor: pointer; transition: all 0.2s;
+    white-space: nowrap; border-radius: 6px; font-weight: 600;
+  }
+  .upload-btn:hover { border-color: var(--sky); color: var(--sky); background: var(--sky-pale); }
+  .upload-btn.done { border-color: var(--teal); color: var(--teal); background: var(--teal-pale); }
+  .hidden-file { display: none; }
+
+  /* ── Results ── */
+  .results-wrap { max-width: 860px; margin: 0 auto; padding: 0 32px; }
+  .result-hero { text-align: center; margin-bottom: 48px; }
+  .result-hero .rec-badge {
+    display: inline-block; padding: 8px 24px; font-size: 11px; letter-spacing: 2px; text-transform: uppercase;
+    margin-bottom: 20px; font-weight: 700; border-radius: 20px;
+  }
+  .rec-strong-hire { background: rgba(39,174,96,0.12); color: #1E8449; border: 1.5px solid rgba(39,174,96,0.35); }
+  .rec-potential { background: rgba(67,144,212,0.12); color: var(--sky); border: 1.5px solid rgba(67,144,212,0.35); }
+  .rec-review { background: rgba(243,156,18,0.12); color: #B7770D; border: 1.5px solid rgba(243,156,18,0.35); }
+  .rec-no-advance { background: rgba(231,76,60,0.10); color: var(--danger); border: 1.5px solid rgba(231,76,60,0.30); }
+
+  .result-hero h2 { font-family: 'Cormorant Garamond', serif; font-size: 44px; font-weight: 400; color: var(--navy-dark); margin-bottom: 12px; }
+  .overall-score-ring {
+    width: 160px; height: 160px; border-radius: 50%; margin: 28px auto;
+    border: 6px solid var(--border); display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    background: linear-gradient(135deg, rgba(26,111,204,0.12), rgba(0,158,142,0.12));
+    box-shadow: 0 6px 40px rgba(26,111,204,0.20);
+  }
+  .score-big { font-family: 'Cormorant Garamond', serif; font-size: 58px; font-weight: 400; color: var(--navy-dark); line-height: 1; }
+  .score-max { font-size: 11px; color: var(--text-soft); letter-spacing: 1px; font-weight: 600; }
+
+  .dim-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 36px; }
+  @media(max-width: 700px) { .dim-grid { grid-template-columns: 1fr 1fr; } }
+  @media(max-width: 480px) { .dim-grid { grid-template-columns: 1fr; } }
+
+  .dim-card {
+    padding: 18px 16px; border: 2px solid var(--border); background: var(--white);
+    text-align: center; border-radius: 10px; box-shadow: var(--card-shadow);
+    transition: transform 0.2s, box-shadow 0.2s;
+  }
+  .dim-card:hover { transform: translateY(-3px); box-shadow: 0 8px 28px rgba(14,37,84,0.14); }
+  .dim-card[data-dim="Reliability"] { border-top: 5px solid var(--sky); }
+  .dim-card[data-dim="Analytical"] { border-top: 5px solid var(--purple); }
+  .dim-card[data-dim="Learning"] { border-top: 5px solid var(--teal); }
+  .dim-card[data-dim="Client"] { border-top: 5px solid var(--coral); }
+  .dim-card[data-dim="Integrity"] { border-top: 5px solid var(--amber); }
+  .dim-card[data-dim="Initiative"] { border-top: 5px solid var(--green); }
+  .dim-card-label { font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--text-soft); margin-bottom: 8px; font-weight: 700; }
+  .dim-card-score { font-family: 'Cormorant Garamond', serif; font-size: 38px; color: var(--navy); line-height: 1; margin-bottom: 8px; }
+  .dim-bar-wrap { height: 6px; background: var(--border); margin-bottom: 7px; border-radius: 3px; }
+  .dim-bar { height: 100%; transition: width 0.8s cubic-bezier(.4,0,.2,1); border-radius: 3px; }
+  .bar-excellent { background: linear-gradient(90deg, var(--teal), var(--green)); }
+  .bar-strong { background: linear-gradient(90deg, var(--sky), var(--teal)); }
+  .bar-moderate { background: linear-gradient(90deg, var(--amber), var(--coral-light)); }
+  .bar-low { background: linear-gradient(90deg, var(--coral), var(--danger)); }
+  .dim-label-band { font-size: 9px; letter-spacing: 1.5px; text-transform: uppercase; font-weight: 700; }
+
+  .flag-panel {
+    border: 1.5px solid rgba(243,156,18,0.40); padding: 18px 22px; margin-bottom: 28px;
+    background: rgba(243,156,18,0.06); border-radius: 8px;
+  }
+  .flag-panel h4 { font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; color: #B7770D; margin-bottom: 12px; font-weight: 700; }
+  .flag-item { font-size: 13px; color: var(--text); margin-bottom: 6px; padding-left: 18px; position: relative; }
+  .flag-item::before { content: '▲'; position: absolute; left: 0; font-size: 8px; top: 3px; color: var(--warn); }
+
+  .narrative-panel {
+    border: 2px solid rgba(26,111,204,0.25); padding: 24px 28px; margin-bottom: 28px;
+    background: var(--sky-pale); border-radius: 8px;
+    border-left: 6px solid var(--sky);
+  }
+  .narrative-panel h4 { font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: var(--sky); margin-bottom: 12px; font-weight: 700; }
+  .narrative-panel p { font-size: 14px; line-height: 1.8; color: var(--text); }
+
+  .interview-qs { margin-bottom: 36px; }
+  .interview-qs h3 { font-family: 'Cormorant Garamond', serif; font-size: 24px; font-weight: 400; color: var(--navy-dark); margin-bottom: 14px; padding-bottom: 12px; border-bottom: 3px solid var(--teal); }
+  .iq-item {
+    padding: 12px 14px; margin-bottom: 7px; font-size: 13px; color: var(--text-mid);
+    line-height: 1.6; padding-left: 22px; position: relative;
+    background: var(--white); border-radius: 6px; border-left: 4px solid var(--teal);
+    box-shadow: 0 1px 6px rgba(14,37,84,0.07); font-weight: 500;
+  }
+  .iq-item::before { content: '→'; position: absolute; left: 7px; color: var(--teal); font-weight: 700; }
+
+  .admin-export { margin-bottom: 36px; }
+  .admin-export h3 { font-family: 'Cormorant Garamond', serif; font-size: 24px; font-weight: 400; color: var(--navy-dark); margin-bottom: 14px; }
+  .json-block {
+    background: #1B2F4A; border: 1.5px solid #2A4570; padding: 20px;
+    font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: #7EC8A4;
+    overflow-x: auto; max-height: 280px; overflow-y: auto; white-space: pre;
+    line-height: 1.7; border-radius: 8px;
+  }
+  .copy-btn {
+    margin-top: 10px; background: var(--white); border: 1.5px solid var(--border); color: var(--text-mid);
+    font-family: 'IBM Plex Sans', sans-serif; font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase;
+    padding: 8px 20px; cursor: pointer; transition: all 0.2s; border-radius: 5px; font-weight: 600;
+  }
+  .copy-btn:hover { border-color: var(--teal); color: var(--teal); background: var(--teal-pale); }
+
+  .print-btn {
+    background: var(--white); border: 1.5px solid var(--border); color: var(--text-mid);
+    font-family: 'IBM Plex Sans', sans-serif; font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase;
+    padding: 14px 28px; cursor: pointer; transition: all 0.2s; border-radius: 6px; font-weight: 600;
+  }
+  .print-btn:hover { border-color: var(--navy); color: var(--navy); }
+
+  /* ── Error state ── */
+  .error-msg { font-size: 11px; color: var(--danger); margin-top: 6px; display: none; }
+  .field.error input, .field.error select { border-color: var(--danger); box-shadow: 0 0 0 3px rgba(231,76,60,0.10); }
+  .field.error .error-msg { display: block; }
+
+  /* ── Step indicator ── */
+  .step-indicator { display: flex; justify-content: center; gap: 8px; margin-bottom: 40px; flex-wrap: wrap; }
+  .step-dot { width: 8px; height: 8px; background: var(--border); border-radius: 4px; transition: all 0.3s; }
+  .step-dot.done { background: var(--teal); }
+  .step-dot.current { background: var(--coral); width: 28px; border-radius: 4px; }
+
+  /* ── Personal Statement section ── */
+  .stmt-card {
+    background: var(--white); border: 2px solid var(--border); border-radius: 10px;
+    padding: 24px 26px; margin-bottom: 20px; box-shadow: var(--card-shadow);
+    transition: border-color 0.2s;
+  }
+  .stmt-card.stmt-error-card { border-color: var(--danger); }
+  .stmt-q-num {
+    font-family: 'Cormorant Garamond', serif; font-size: 13px; font-weight: 600;
+    color: var(--coral); letter-spacing: 3px; margin-bottom: 6px;
+  }
+  .stmt-q-label {
+    font-size: 16px; font-weight: 600; color: var(--navy-dark); margin-bottom: 6px; line-height: 1.4;
+  }
+  .stmt-q-hint { font-size: 12px; color: var(--text-soft); margin-bottom: 14px; line-height: 1.5; }
+  .stmt-textarea {
+    width: 100%; background: var(--bg); border: 2px solid var(--border); border-radius: 6px;
+    color: var(--text); font-family: 'IBM Plex Sans', sans-serif; font-size: 14px; font-weight: 400;
+    padding: 13px 16px; outline: none; transition: border-color 0.2s, box-shadow 0.2s;
+    resize: vertical; min-height: 100px; line-height: 1.6;
+  }
+  .stmt-textarea:focus { border-color: var(--sky); box-shadow: 0 0 0 3px rgba(26,111,204,0.12); background: var(--white); }
+  .stmt-footer { display: flex; justify-content: flex-end; margin-top: 8px; }
+  .stmt-counter { font-size: 11px; font-family: 'IBM Plex Mono', monospace; color: var(--text-soft); }
+  .stmt-error { font-size: 11px; color: var(--danger); margin-top: 8px; display: none; font-weight: 600; }
+
+  /* Horizon grid */
+  .horizon-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 4px; }
+  @media(max-width: 560px) { .horizon-grid { grid-template-columns: 1fr; } }
+  .horizon-opt { cursor: pointer; }
+  .horizon-opt input[type=radio] { display: none; }
+  .horizon-inner {
+    display: flex; flex-direction: column; gap: 4px; padding: 16px 18px;
+    border: 2px solid var(--border); border-radius: 8px; background: var(--bg);
+    transition: all 0.2s;
+  }
+  .horizon-opt:hover .horizon-inner { border-color: var(--sky); background: var(--sky-pale); }
+  .horizon-opt.selected .horizon-inner { border-color: var(--teal); background: var(--teal-pale); box-shadow: 0 0 0 3px rgba(0,158,142,0.12); }
+  .horizon-icon { font-size: 20px; margin-bottom: 2px; }
+  .horizon-title { font-size: 13px; font-weight: 700; color: var(--navy); }
+  .horizon-desc { font-size: 11px; color: var(--text-soft); line-height: 1.4; }
+
+  /* Results statement panel */
+  .stmt-results-wrap { margin-bottom: 36px; }
+  .res-stmt-card {
+    background: var(--white); border: 1.5px solid var(--border); border-radius: 8px;
+    padding: 16px 20px; margin-bottom: 12px; box-shadow: 0 1px 6px rgba(14,37,84,0.06);
+    border-left: 4px solid var(--purple);
+  }
+  .res-stmt-label { font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: var(--purple); font-weight: 700; margin-bottom: 8px; }
+  .res-stmt-text { font-size: 14px; color: var(--text); line-height: 1.7; }
+  .res-stmt-horizon { border-left-color: var(--teal); }
+  .res-stmt-horizon .res-stmt-label { color: var(--teal); }
+  @media print {
+    body { background: white; color: black; }
+    .site-header, .progress-wrap, .progress-label, .btn-row, .copy-btn, .print-btn, .admin-export { display: none !important; }
+    .dim-card, .narrative-panel, .flag-panel { border: 1px solid #ccc !important; background: #f9f9f9 !important; }
+    .results-wrap { padding: 0; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<header class="site-header">
+  <div class="logo-block">
+    <div class="logo-mark">MAX</div>
+    <div>
+      <div class="logo-text">MAX-BCI</div>
+      <span class="logo-sub">Max Financial Group · Brickell CPA Inc</span>
+    </div>
+  </div>
+  <div class="header-badge">Candidate Assessment</div>
+</header>
+
+<!-- Progress -->
+<div class="progress-wrap"><div class="progress-fill" id="progressBar" style="width:0%"></div></div>
+<div class="progress-label" id="progressLabel"></div>
+
+<main class="main">
+
+  <!-- ═══════════════════════════════════ STEP 0: WELCOME ═══ -->
+  <div class="step active" id="step-0">
+    <div class="welcome-wrap">
+      <span class="eyebrow">MAX-BCI · Max Financial Group — Brickell CPA Inc</span>
+      <h1>Max Candidate<br><em>Fit Assessment</em></h1>
+      <div class="rule"></div>
+      <p class="welcome-desc">This assessment evaluates your professional tendencies, analytical mindset, and cultural alignment with the MAX-BCI team. There are no perfect answers — respond honestly based on how you actually behave.</p>
+      <div class="metric-row">
+        <div class="metric"><span class="metric-num">42</span><span class="metric-lbl">Questions</span></div>
+        <div class="metric"><span class="metric-num">6</span><span class="metric-lbl">Dimensions</span></div>
+        <div class="metric"><span class="metric-num">~12</span><span class="metric-lbl">Minutes</span></div>
+      </div>
+      <div class="notice-box">
+        <p>This assessment is one component of our evaluation process and does not guarantee employment. Employment decisions are never based solely on assessment results.</p>
+        <p>Your responses are confidential and reviewed only by authorized members of the MAX-BCI hiring team.</p>
+      </div>
+      <button class="btn-primary" onclick="goToStep(1)">Begin Assessment →</button>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════ STEP 1: CANDIDATE INFO ═══ -->
+  <div class="step" id="step-1">
+    <div class="form-wrap">
+      <div class="step-indicator" id="stepIndicator"></div>
+      <div class="section-head">
+        <h2>Candidate Information</h2>
+        <p>Please provide accurate contact and academic details. All fields are required.</p>
+      </div>
+      <div class="form-grid">
+        <div class="field" id="f-fname"><label>First Name *</label><input type="text" id="fname" placeholder="First name"></div>
+        <div class="field" id="f-lname"><label>Last Name *</label><input type="text" id="lname" placeholder="Last name"></div>
+        <div class="field" id="f-email"><label>Email Address *</label><input type="email" id="email" placeholder="your@email.com"></div>
+        <div class="field" id="f-phone"><label>Phone Number *</label><input type="tel" id="phone" placeholder="(305) 000-0000"></div>
+        <div class="field" id="f-position"><label>Position Applied For *</label>
+          <select id="position">
+            <option value="">Select a position…</option>
+            <option>Accounting Intern</option>
+            <option>Tax Intern</option>
+            <option>Financial Advisory Intern</option>
+            <option>Client Services Intern</option>
+            <option>Operations Intern</option>
+          </select>
+        </div>
+        <div class="field" id="f-school"><label>School / University *</label><input type="text" id="school" placeholder="Institution name"></div>
+        <div class="field" id="f-major"><label>Major / Field of Study *</label><input type="text" id="major" placeholder="e.g. Accounting, Finance"></div>
+        <div class="field" id="f-gradyear"><label>Expected Graduation Year *</label>
+          <select id="gradyear">
+            <option value="">Select year…</option>
+            <option>2025</option><option>2026</option><option>2027</option><option>2028</option><option>2029</option>
+          </select>
+        </div>
+        <div class="field" id="f-gpa"><label>Cumulative GPA</label><input type="text" id="gpa" placeholder="e.g. 3.5"></div>
+        <div class="field" id="f-avail"><label>Availability *</label>
+          <select id="avail">
+            <option value="">Select…</option>
+            <option>Full-Time</option>
+            <option>Part-Time</option>
+            <option>Flexible</option>
+          </select>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="btn-secondary" onclick="goToStep(0)">← Back</button>
+        <button class="btn-primary" onclick="validateInfo()">Continue →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════ STEP 2: PERSONAL STATEMENT ═══ -->
+  <div class="step" id="step-2">
+    <div class="form-wrap">
+      <div class="section-head">
+        <h2>Tell Us About Yourself</h2>
+        <p>Answer each question in your own words. Keep it concise and genuine — we read every response carefully. No word minimums; quality over quantity.</p>
+      </div>
+
+      <div class="stmt-card" id="sc-0">
+        <div class="stmt-q-num">01</div>
+        <div class="stmt-q-label">Why do you want to join the MAX-BCI team?</div>
+        <div class="stmt-q-hint">What draws you specifically to Max Financial Group and Brickell CPA Inc?</div>
+        <textarea class="stmt-textarea" id="stmt-0" maxlength="400" placeholder="Share what excites you about this firm…" oninput="updateCounter(0)"></textarea>
+        <div class="stmt-footer"><span class="stmt-counter" id="sc-count-0">0 / 400</span></div>
+        <div class="stmt-error" id="se-0">Please answer this question before continuing.</div>
+      </div>
+
+      <div class="stmt-card" id="sc-1">
+        <div class="stmt-q-num">02</div>
+        <div class="stmt-q-label">What do you want to contribute to our business?</div>
+        <div class="stmt-q-hint">Think about value you can add — skills, energy, ideas, perspective.</div>
+        <textarea class="stmt-textarea" id="stmt-1" maxlength="400" placeholder="Describe the impact you hope to make…" oninput="updateCounter(1)"></textarea>
+        <div class="stmt-footer"><span class="stmt-counter" id="sc-count-1">0 / 400</span></div>
+        <div class="stmt-error" id="se-1">Please answer this question before continuing.</div>
+      </div>
+
+      <div class="stmt-card" id="sc-2">
+        <div class="stmt-q-num">03</div>
+        <div class="stmt-q-label">What opportunity are you looking for within our firm?</div>
+        <div class="stmt-q-hint">Accounting, tax, advisory, client services, operations — and what do you want to learn?</div>
+        <textarea class="stmt-textarea" id="stmt-2" maxlength="400" placeholder="Be specific about the area or role you want to grow in…" oninput="updateCounter(2)"></textarea>
+        <div class="stmt-footer"><span class="stmt-counter" id="sc-count-2">0 / 400</span></div>
+        <div class="stmt-error" id="se-2">Please answer this question before continuing.</div>
+      </div>
+
+      <div class="stmt-card" id="sc-3">
+        <div class="stmt-q-num">04</div>
+        <div class="stmt-q-label">What special skills or strengths do you bring to the table?</div>
+        <div class="stmt-q-hint">Technical tools, languages, soft skills, certifications, unique experiences — anything that sets you apart.</div>
+        <textarea class="stmt-textarea" id="stmt-3" maxlength="400" placeholder="List or describe your standout strengths…" oninput="updateCounter(3)"></textarea>
+        <div class="stmt-footer"><span class="stmt-counter" id="sc-count-3">0 / 400</span></div>
+        <div class="stmt-error" id="se-3">Please answer this question before continuing.</div>
+      </div>
+
+      <div class="stmt-card" id="sc-4">
+        <div class="stmt-q-num">05</div>
+        <div class="stmt-q-label">What is your commitment horizon?</div>
+        <div class="stmt-q-hint">Be honest — there is no wrong answer. We value transparency.</div>
+        <div class="horizon-grid" id="horizon-grid">
+          <label class="horizon-opt" id="ho-0">
+            <input type="radio" name="horizon" value="Long-Term Career" onchange="selectHorizon(0)">
+            <div class="horizon-inner">
+              <span class="horizon-icon">🏛</span>
+              <span class="horizon-title">Long-Term Career</span>
+              <span class="horizon-desc">I am looking to grow with the firm over several years</span>
+            </div>
+          </label>
+          <label class="horizon-opt" id="ho-1">
+            <input type="radio" name="horizon" value="Summer Internship" onchange="selectHorizon(1)">
+            <div class="horizon-inner">
+              <span class="horizon-icon">☀️</span>
+              <span class="horizon-title">Summer Internship</span>
+              <span class="horizon-desc">I am available for the summer and want a focused experience</span>
+            </div>
+          </label>
+          <label class="horizon-opt" id="ho-2">
+            <input type="radio" name="horizon" value="Temporary / Seasonal" onchange="selectHorizon(2)">
+            <div class="horizon-inner">
+              <span class="horizon-icon">📅</span>
+              <span class="horizon-title">Temporary / Seasonal</span>
+              <span class="horizon-desc">I am available for a specific period, then must move on</span>
+            </div>
+          </label>
+          <label class="horizon-opt" id="ho-3">
+            <input type="radio" name="horizon" value="Open to Discussion" onchange="selectHorizon(3)">
+            <div class="horizon-inner">
+              <span class="horizon-icon">🤝</span>
+              <span class="horizon-title">Open to Discussion</span>
+              <span class="horizon-desc">I am flexible and want to explore what fits best</span>
+            </div>
+          </label>
+        </div>
+        <div class="stmt-error" id="se-4">Please select your commitment horizon before continuing.</div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn-secondary" onclick="goToStep(1)">← Back</button>
+        <button class="btn-primary" onclick="validateStatements()">Continue →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════ STEP 3: Q 1–14 ═══ -->
+  <div class="step" id="step-3">
+    <div class="form-wrap">
+      <div class="step-indicator" id="stepIndicator2"></div>
+      <div class="section-head">
+        <h2>Assessment — Part I</h2>
+        <p>For each statement, select the option that best reflects your typical behavior. Be honest — there are no trick questions.</p>
+      </div>
+      <div id="q-block-1"></div>
+      <div class="btn-row">
+        <button class="btn-secondary" onclick="goToStep(2)">← Back</button>
+        <button class="btn-primary" onclick="validateQuestions(1,14,4)">Continue →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════ STEP 4: Q 15–28 ═══ -->
+  <div class="step" id="step-4">
+    <div class="form-wrap">
+      <div class="section-head">
+        <h2>Assessment — Part II</h2>
+        <p>Continue responding honestly based on your actual behavior.</p>
+      </div>
+      <div id="q-block-2"></div>
+      <div class="btn-row">
+        <button class="btn-secondary" onclick="goToStep(3)">← Back</button>
+        <button class="btn-primary" onclick="validateQuestions(15,28,5)">Continue →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════ STEP 5: Q 29–42 ═══ -->
+  <div class="step" id="step-5">
+    <div class="form-wrap">
+      <div class="section-head">
+        <h2>Assessment — Part III</h2>
+        <p>Final section. Take your time and answer thoughtfully.</p>
+      </div>
+      <div id="q-block-3"></div>
+      <div class="btn-row">
+        <button class="btn-secondary" onclick="goToStep(4)">← Back</button>
+        <button class="btn-primary" onclick="validateQuestions(29,42,6)">Continue →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════ STEP 6: UPLOADS ═══ -->
+  <div class="step" id="step-6">
+    <div class="form-wrap">
+      <div class="section-head">
+        <h2>Required Documents</h2>
+        <p>Please upload all five documents before submitting. Accepted formats: PDF, DOC, DOCX. Max 10 MB per file.</p>
+      </div>
+      <div class="upload-grid">
+        <div class="upload-item" id="ui-0">
+          <div class="upload-icon">📄</div>
+          <div class="upload-info">
+            <div class="upload-name">Résumé <span style="color:var(--danger)">*</span></div>
+            <div class="upload-desc">Current résumé highlighting education and relevant experience</div>
+          </div>
+          <div>
+            <div class="upload-status" id="us-0">Not uploaded</div>
+            <input type="file" class="hidden-file" id="uf-0" accept=".pdf,.doc,.docx" onchange="fileUploaded(0)">
+            <button class="upload-btn" id="ub-0" onclick="document.getElementById('uf-0').click()">Upload</button>
+          </div>
+        </div>
+        <div class="upload-item" id="ui-1">
+          <div class="upload-icon">✉️</div>
+          <div class="upload-info">
+            <div class="upload-name">Cover Letter <span style="color:var(--danger)">*</span></div>
+            <div class="upload-desc">Why MAX-BCI? What do you hope to contribute?</div>
+          </div>
+          <div>
+            <div class="upload-status" id="us-1">Not uploaded</div>
+            <input type="file" class="hidden-file" id="uf-1" accept=".pdf,.doc,.docx" onchange="fileUploaded(1)">
+            <button class="upload-btn" id="ub-1" onclick="document.getElementById('uf-1').click()">Upload</button>
+          </div>
+        </div>
+        <div class="upload-item" id="ui-2">
+          <div class="upload-icon">🎓</div>
+          <div class="upload-info">
+            <div class="upload-name">Unofficial Transcript <span style="color:var(--danger)">*</span></div>
+            <div class="upload-desc">Most recent academic transcript (unofficial accepted)</div>
+          </div>
+          <div>
+            <div class="upload-status" id="us-2">Not uploaded</div>
+            <input type="file" class="hidden-file" id="uf-2" accept=".pdf,.doc,.docx" onchange="fileUploaded(2)">
+            <button class="upload-btn" id="ub-2" onclick="document.getElementById('uf-2').click()">Upload</button>
+          </div>
+        </div>
+        <div class="upload-item" id="ui-3">
+          <div class="upload-icon">📝</div>
+          <div class="upload-info">
+            <div class="upload-name">Writing Sample <span style="color:var(--danger)">*</span></div>
+            <div class="upload-desc">A memo, report, analysis, or essay (academic or professional)</div>
+          </div>
+          <div>
+            <div class="upload-status" id="us-3">Not uploaded</div>
+            <input type="file" class="hidden-file" id="uf-3" accept=".pdf,.doc,.docx" onchange="fileUploaded(3)">
+            <button class="upload-btn" id="ub-3" onclick="document.getElementById('uf-3').click()">Upload</button>
+          </div>
+        </div>
+        <div class="upload-item" id="ui-4">
+          <div class="upload-icon">🤝</div>
+          <div class="upload-info">
+            <div class="upload-name">Professional References <span style="color:var(--danger)">*</span></div>
+            <div class="upload-desc">Two or three professional or academic references with contact information</div>
+          </div>
+          <div>
+            <div class="upload-status" id="us-4">Not uploaded</div>
+            <input type="file" class="hidden-file" id="uf-4" accept=".pdf,.doc,.docx" onchange="fileUploaded(4)">
+            <button class="upload-btn" id="ub-4" onclick="document.getElementById('uf-4').click()">Upload</button>
+          </div>
+        </div>
+      </div>
+      <div id="upload-error" style="color:var(--danger);font-size:12px;display:none;margin-bottom:16px;">⚠ Please upload all five required documents before submitting.</div>
+      <div class="btn-row">
+        <button class="btn-secondary" onclick="goToStep(5)">← Back</button>
+        <button class="btn-primary" onclick="validateUploads()">Submit Application →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════ STEP 7: RESULTS ═══ -->
+  <div class="step" id="step-7">
+    <div class="results-wrap">
+      <div class="result-hero">
+        <span class="eyebrow">Assessment Complete</span>
+        <h2 id="res-name">Candidate Report</h2>
+        <div class="overall-score-ring">
+          <span class="score-big" id="res-total">—</span>
+          <span class="score-max">of 180</span>
+        </div>
+        <div id="res-badge-wrap"></div>
+      </div>
+
+      <div class="dim-grid" id="dimGrid"></div>
+
+      <div id="validationFlags"></div>
+
+      <div class="narrative-panel" id="narrativePanel">
+        <h4>Candidate Summary</h4>
+        <p id="narrativeText"></p>
+      </div>
+
+      <div class="stmt-results" id="stmtResults"></div>
+
+      <div class="interview-qs" id="interviewQs">
+        <h3>Recommended Interview Questions</h3>
+        <div id="iqList"></div>
+      </div>
+
+      <div class="admin-export">
+        <h3>Admin Export — JSON Record</h3>
+        <div class="json-block" id="jsonExport"></div>
+        <button class="copy-btn" onclick="copyJSON()">Copy JSON</button>
+      </div>
+
+      <div class="btn-row" style="justify-content:space-between; flex-wrap:wrap; gap:16px;">
+        <button class="print-btn" onclick="window.print()">🖨 Print Report</button>
+        <button class="btn-primary" onclick="resetAssessment()">Start New Assessment →</button>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+// ═══════════════════════════════════════════════════════════════════
+// QUESTION DATA
+// ═══════════════════════════════════════════════════════════════════
+const QUESTIONS = [
+  // Section A: Reliability and Discipline (1-6)
+  { id:1, dim:'Reliability', section:'Reliability & Discipline', text:'I complete tasks on time, even when no one is checking on me.', rev:false },
+  { id:2, dim:'Reliability', section:'Reliability & Discipline', text:'I usually plan my work before I begin.', rev:false },
+  { id:3, dim:'Reliability', section:'Reliability & Discipline', text:'I am known for being dependable.', rev:false },
+  { id:4, dim:'Reliability', section:'Reliability & Discipline', text:'I often leave things until the last minute.', rev:true },
+  { id:5, dim:'Reliability', section:'Reliability & Discipline', text:'I pay attention to deadlines and details.', rev:false },
+  { id:6, dim:'Reliability', section:'Reliability & Discipline', text:'I stay organized even when I have several responsibilities.', rev:false },
+  // Section B: Analytical (7-12)
+  { id:7, dim:'Analytical', section:'Analytical & Detail Orientation', text:'I enjoy solving problems that require careful thinking.', rev:false },
+  { id:8, dim:'Analytical', section:'Analytical & Detail Orientation', text:'I notice small mistakes that others may overlook.', rev:false },
+  { id:9, dim:'Analytical', section:'Analytical & Detail Orientation', text:'I like working with numbers, data, or structured information.', rev:false },
+  { id:10, dim:'Analytical', section:'Analytical & Detail Orientation', text:'I tend to rush through details.', rev:true },
+  { id:11, dim:'Analytical', section:'Analytical & Detail Orientation', text:'I am comfortable reviewing information for accuracy.', rev:false },
+  { id:12, dim:'Analytical', section:'Analytical & Detail Orientation', text:'I like understanding how different parts of a system connect.', rev:false },
+  // Section C: Learning Agility (13-18)
+  { id:13, dim:'Learning', section:'Learning Agility', text:'I respond well to constructive feedback.', rev:false },
+  { id:14, dim:'Learning', section:'Learning Agility', text:'I can adjust quickly when priorities change.', rev:false },
+  { id:15, dim:'Learning', section:'Learning Agility', text:'I enjoy learning new tools and methods.', rev:false },
+  { id:16, dim:'Learning', section:'Learning Agility', text:'I become discouraged when I do not understand something right away.', rev:true },
+  { id:17, dim:'Learning', section:'Learning Agility', text:'I actively look for ways to improve my performance.', rev:false },
+  { id:18, dim:'Learning', section:'Learning Agility', text:'I am willing to ask questions when I need clarification.', rev:false },
+  // Section D: Client Service (19-24)
+  { id:19, dim:'Client', section:'Client & Service Mindset', text:'I try to communicate clearly and professionally.', rev:false },
+  { id:20, dim:'Client', section:'Client & Service Mindset', text:'I stay calm when dealing with difficult people or situations.', rev:false },
+  { id:21, dim:'Client', section:'Client & Service Mindset', text:'I understand that responsiveness affects trust.', rev:false },
+  { id:22, dim:'Client', section:'Client & Service Mindset', text:'I sometimes forget that other people depend on my follow-up.', rev:true },
+  { id:23, dim:'Client', section:'Client & Service Mindset', text:'I care about making a positive impression.', rev:false },
+  { id:24, dim:'Client', section:'Client & Service Mindset', text:'I try to understand what people need before responding.', rev:false },
+  // Section E: Integrity (25-30)
+  { id:25, dim:'Integrity', section:'Accountability & Integrity', text:'I admit mistakes and work to correct them.', rev:false },
+  { id:26, dim:'Integrity', section:'Accountability & Integrity', text:'I believe honesty is more important than looking good.', rev:false },
+  { id:27, dim:'Integrity', section:'Accountability & Integrity', text:'I take responsibility for my work product.', rev:false },
+  { id:28, dim:'Integrity', section:'Accountability & Integrity', text:'If no one notices an error, it is usually better not to mention it.', rev:true },
+  { id:29, dim:'Integrity', section:'Accountability & Integrity', text:'I prefer to be transparent when something goes wrong.', rev:false },
+  { id:30, dim:'Integrity', section:'Accountability & Integrity', text:'I can be trusted with confidential information.', rev:false },
+  // Section F: Initiative (31-36)
+  { id:31, dim:'Initiative', section:'Initiative & Drive', text:'I look for ways to contribute without waiting to be told every step.', rev:false },
+  { id:32, dim:'Initiative', section:'Initiative & Drive', text:'I like setting high standards for myself.', rev:false },
+  { id:33, dim:'Initiative', section:'Initiative & Drive', text:'I follow through on goals I commit to.', rev:false },
+  { id:34, dim:'Initiative', section:'Initiative & Drive', text:'I usually do only what is required and no more.', rev:true },
+  { id:35, dim:'Initiative', section:'Initiative & Drive', text:'I am motivated by opportunities to grow professionally.', rev:false },
+  { id:36, dim:'Initiative', section:'Initiative & Drive', text:'I take action when I see something that needs improvement.', rev:false },
+  // Validation (37-42)
+  { id:37, dim:'Validation', section:'Validation', text:'I have never made a mistake in school, work, or team settings.', rev:false, val:true },
+  { id:38, dim:'Validation', section:'Validation', text:'I am always motivated, every day, in every situation.', rev:false, val:true },
+  { id:39, dim:'Validation', section:'Validation', text:'I have never forgotten a deadline, message, or assignment.', rev:false, val:true },
+  { id:40, dim:'Validation', section:'Validation', text:'I read every instruction with perfect attention every single time.', rev:false, val:true },
+  { id:41, dim:'Validation', section:'Validation', text:'I have never felt stressed under pressure.', rev:false, val:true },
+  { id:42, dim:'Validation', section:'Validation', text:'I always perform at my best, regardless of circumstances.', rev:false, val:true }
+];
+
+const LIKERT = ['Strongly Disagree','Disagree','Neutral','Agree','Strongly Agree'];
+const DIMS = ['Reliability','Analytical','Learning','Client','Integrity','Initiative'];
+const DIM_LABELS = { Reliability:'Reliability & Discipline', Analytical:'Analytical Orientation', Learning:'Learning Agility', Client:'Client Service Mindset', Integrity:'Accountability & Integrity', Initiative:'Initiative & Drive' };
+
+let answers = {};
+let uploadStatus = [false,false,false,false,false];
+let startTime = Date.now();
+let currentStep = 0;
+
+// ═══════════════════════════════════════════════════════════════════
+// RENDER QUESTIONS
+// ═══════════════════════════════════════════════════════════════════
+function renderQuestions(containerId, from, to) {
+  const container = document.getElementById(containerId);
+  const qs = QUESTIONS.filter(q => q.id >= from && q.id <= to);
+  let lastSection = '';
+  let html = '';
+  qs.forEach(q => {
+    if (q.section !== lastSection) {
+      html += `<div class="q-section-label" data-dim="${q.section}">${q.section}</div>`;
+      lastSection = q.section;
+    }
+    const isVal = q.val ? 'validation-q' : '';
+    html += `<div class="question-block ${isVal}" id="qb-${q.id}">
+      <div class="q-num">Q${String(q.id).padStart(2,'0')}</div>
+      <div class="q-text">${q.text}</div>
+      <div class="likert-row">`;
+    LIKERT.forEach((lbl,i) => {
+      const val = i+1;
+      html += `<div class="likert-opt">
+        <input type="radio" name="q${q.id}" id="q${q.id}_${val}" value="${val}" onchange="recordAnswer(${q.id},${val})">
+        <label for="q${q.id}_${val}"><div class="dot"></div>${lbl}</label>
+      </div>`;
+    });
+    html += `</div></div>`;
+  });
+  container.innerHTML = html;
+  // Re-check saved answers
+  qs.forEach(q => {
+    if (answers[q.id]) {
+      const radio = document.getElementById(`q${q.id}_${answers[q.id]}`);
+      if (radio) { radio.checked = true; document.getElementById(`qb-${q.id}`).classList.add('answered'); }
+    }
+  });
+}
+
+function recordAnswer(qid, val) {
+  answers[qid] = val;
+  const block = document.getElementById(`qb-${qid}`);
+  if (block) block.classList.add('answered');
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// NAVIGATION & VALIDATION
+// ═══════════════════════════════════════════════════════════════════
+const TOTAL_STEPS = 8;
+const STEP_LABELS = ['Welcome','Candidate Info','Your Story','Assessment I','Assessment II','Assessment III','Documents','Results'];
+
+function goToStep(n) {
+  document.getElementById(`step-${currentStep}`).classList.remove('active');
+  currentStep = n;
+  document.getElementById(`step-${currentStep}`).classList.add('active');
+  window.scrollTo({ top:0, behavior:'smooth' });
+  updateProgress();
+  if (n === 3) renderQuestions('q-block-1', 1, 14);
+  if (n === 4) renderQuestions('q-block-2', 15, 28);
+  if (n === 5) renderQuestions('q-block-3', 29, 42);
+  if (n === 7) renderResults();
+}
+
+function updateProgress() {
+  const pct = Math.round((currentStep / (TOTAL_STEPS-1)) * 100);
+  document.getElementById('progressBar').style.width = pct + '%';
+  document.getElementById('progressLabel').textContent = currentStep > 0 ? `${STEP_LABELS[currentStep]}` : '';
+}
+
+function validateInfo() {
+  const fields = ['fname','lname','email','phone','position','school','major','gradyear','avail'];
+  const fieldIds = ['f-fname','f-lname','f-email','f-phone','f-position','f-school','f-major','f-gradyear','f-avail'];
+  let valid = true;
+  fields.forEach((f,i) => {
+    const el = document.getElementById(f);
+    const wrap = document.getElementById(fieldIds[i]);
+    if (!el.value.trim()) { wrap.classList.add('error'); valid = false; }
+    else wrap.classList.remove('error');
+  });
+  if (!valid) return;
+  goToStep(2);
+}
+
+// ─── Statement helpers ───
+function updateCounter(idx) {
+  const ta = document.getElementById(`stmt-${idx}`);
+  document.getElementById(`sc-count-${idx}`).textContent = ta.value.length + ' / 400';
+}
+
+function selectHorizon(idx) {
+  for (let i = 0; i < 4; i++) {
+    document.getElementById(`ho-${i}`).classList.toggle('selected', i === idx);
+  }
+  document.getElementById('se-4').style.display = 'none';
+}
+
+function validateStatements() {
+  let valid = true;
+  for (let i = 0; i < 4; i++) {
+    const val = document.getElementById(`stmt-${i}`).value.trim();
+    const card = document.getElementById(`sc-${i}`);
+    const err  = document.getElementById(`se-${i}`);
+    if (!val) { card.classList.add('stmt-error-card'); err.style.display = 'block'; valid = false; }
+    else { card.classList.remove('stmt-error-card'); err.style.display = 'none'; }
+  }
+  const horizonVal = document.querySelector('input[name="horizon"]:checked');
+  if (!horizonVal) {
+    document.getElementById('se-4').style.display = 'block';
+    document.getElementById('sc-4').classList.add('stmt-error-card');
+    valid = false;
+  } else {
+    document.getElementById('sc-4').classList.remove('stmt-error-card');
+    document.getElementById('se-4').style.display = 'none';
+  }
+  if (!valid) {
+    const firstErr = document.querySelector('.stmt-error-card');
+    if (firstErr) firstErr.scrollIntoView({ behavior:'smooth', block:'center' });
+    return;
+  }
+  goToStep(3);
+}
+
+function validateQuestions(from, to, nextStep) {
+  let missing = [];
+  for (let i = from; i <= to; i++) {
+    if (!answers[i]) missing.push(i);
+  }
+  if (missing.length > 0) {
+    // Scroll to first unanswered
+    const el = document.getElementById(`qb-${missing[0]}`);
+    if (el) { el.scrollIntoView({behavior:'smooth', block:'center'}); el.style.outline = '1px solid var(--danger)'; setTimeout(()=>el.style.outline='',2000); }
+    return;
+  }
+  goToStep(nextStep);
+}
+
+function validateUploads() {
+  const allUploaded = uploadStatus.every(s => s);
+  document.getElementById('upload-error').style.display = allUploaded ? 'none' : 'block';
+  if (!allUploaded) return;
+  submitApplication();
+}
+
+async function submitApplication() {
+  // ─── Show loading overlay ───
+  document.getElementById('submit-overlay').style.display = 'flex';
+
+  // ─── Gather candidate data ───
+  const fname    = document.getElementById('fname').value;
+  const lname    = document.getElementById('lname').value;
+  const email    = document.getElementById('email').value;
+  const phone    = document.getElementById('phone').value;
+  const position = document.getElementById('position').value;
+  const school   = document.getElementById('school').value;
+  const major    = document.getElementById('major').value;
+  const gradyear = document.getElementById('gradyear').value;
+  const avail    = document.getElementById('avail').value;
+  const gpa      = document.getElementById('gpa').value;
+
+  // ─── Score the assessment ───
+  const { scores, total, valAvg, flags, fastFlag, timeSec } = calcScores();
+  const band = getOverallBand(total);
+
+  // ─── Build uploaded file list ───
+  const fileNames = [0,1,2,3,4].map(i => {
+    const f = document.getElementById(`uf-${i}`).files[0];
+    return f ? f.name : '(not uploaded)';
+  });
+  const docLabels = ['Résumé','Cover Letter','Transcript','Writing Sample','References'];
+
+  // ─── Gather statements ───
+  const stmtLabels = ['Why they want to join','What they want to contribute','Opportunity sought','Special skills','Commitment horizon'];
+  const stmtValues = [
+    document.getElementById('stmt-0').value.trim(),
+    document.getElementById('stmt-1').value.trim(),
+    document.getElementById('stmt-2').value.trim(),
+    document.getElementById('stmt-3').value.trim(),
+    (document.querySelector('input[name="horizon"]:checked') || {value:'Not selected'}).value
+  ];
+
+  // ─── Build email message body ───
+  const msgBody = `
+NEW INTERNSHIP APPLICATION — MAX-BCI
+=====================================
+
+CANDIDATE
+  Name:       ${fname} ${lname}
+  Email:      ${email}
+  Phone:      ${phone}
+  Position:   ${position}
+  School:     ${school}
+  Major:      ${major}
+  Grad Year:  ${gradyear}
+  GPA:        ${gpa || 'Not provided'}
+  Availability: ${avail}
+
+ASSESSMENT RESULTS
+  Overall Score:    ${total} / 180
+  Band:             ${band.label}
+  Recommendation:   ${band.rec}
+  Completion Time:  ${timeSec}s
+
+DIMENSION SCORES
+  Reliability & Discipline:    ${scores.Reliability} / 30
+  Analytical Orientation:      ${scores.Analytical} / 30
+  Learning Agility:            ${scores.Learning} / 30
+  Client Service Mindset:      ${scores.Client} / 30
+  Accountability & Integrity:  ${scores.Integrity} / 30
+  Initiative & Drive:          ${scores.Initiative} / 30
+
+VALIDATION
+  Avg Validation Score: ${valAvg.toFixed(2)} / 5.00
+  Flags: ${flags.length > 0 ? flags.join(' | ') : 'None'}
+
+UPLOADED DOCUMENTS
+${docLabels.map((l,i) => `  ${l}: ${fileNames[i]}`).join('\n')}
+
+CANDIDATE STATEMENTS
+${stmtLabels.map((l,i) => `  ${l}:\n  "${stmtValues[i]}"`).join('\n\n')}
+
+Submitted: ${new Date().toLocaleString('en-US', {timeZone:'America/New_York'})}
+  `.trim();
+
+  // ─── Web3Forms submission ───
+  // TO ACTIVATE: replace YOUR_ACCESS_KEY with your key from https://web3forms.com
+  // Your current Web3Forms key from maxfinancialteam.com can be reused here.
+  const WEB3FORMS_KEY = 'YOUR_ACCESS_KEY';
+
+  try {
+    if (WEB3FORMS_KEY !== 'YOUR_ACCESS_KEY') {
+      const res = await fetch('https://api.web3forms.com/submit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({
+          access_key: WEB3FORMS_KEY,
+          subject: `[MAX-BCI] New Application: ${fname} ${lname} — ${position}`,
+          from_name: `MAX-BCI Candidate Portal`,
+          to: 'max@maxfinancialteam.com',
+          message: msgBody,
+          // Honeypot
+          botcheck: ''
+        })
+      });
+      const data = await res.json();
+      if (!data.success) console.warn('Web3Forms error:', data);
+    }
+  } catch (err) {
+    console.warn('Submission error (continuing to results):', err);
+  }
+
+  // ─── Always proceed to results regardless of email status ───
+  document.getElementById('submit-overlay').style.display = 'none';
+  goToStep(7);
+}
+
+function fileUploaded(idx) {
+  const file = document.getElementById(`uf-${idx}`).files[0];
+  if (!file) return;
+  uploadStatus[idx] = true;
+  document.getElementById(`us-${idx}`).textContent = '✓ ' + file.name.substring(0,28) + (file.name.length > 28 ? '…' : '');
+  document.getElementById(`ui-${idx}`).classList.add('uploaded');
+  document.getElementById(`ub-${idx}`).textContent = 'Replace';
+  document.getElementById(`ub-${idx}`).classList.add('done');
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// SCORING
+// ═══════════════════════════════════════════════════════════════════
+function scoreAnswer(qid, raw) {
+  const q = QUESTIONS.find(x => x.id === qid);
+  if (!q) return raw;
+  if (q.rev) return 6 - raw;
+  return raw;
+}
+
+function calcScores() {
+  const scores = {};
+  DIMS.forEach(d => scores[d] = 0);
+  QUESTIONS.filter(q => !q.val).forEach(q => {
+    if (answers[q.id]) scores[q.dim] += scoreAnswer(q.id, answers[q.id]);
+  });
+  const total = DIMS.reduce((s,d) => s + scores[d], 0);
+  // Validation
+  const valScores = QUESTIONS.filter(q => q.val).map(q => answers[q.id] || 3);
+  const valAvg = valScores.reduce((a,b)=>a+b,0) / valScores.length;
+  const allSame = valScores.every(v => v === valScores[0]);
+  const highSA = (Object.values(answers).filter(v => v===5).length / 36) > 0.85;
+  const timeSec = Math.round((Date.now() - startTime) / 1000);
+  const fastFlag = timeSec < 120;
+  const flags = [];
+  if (valAvg >= 4.6) flags.push('High validation avg (' + valAvg.toFixed(1) + '/5.0)');
+  if (allSame) flags.push('Uniform validation responses');
+  if (highSA) flags.push('>85% Strongly Agree responses');
+  if (fastFlag) flags.push('Fast completion (' + timeSec + 's)');
+  return { scores, total, valAvg, allSame, highSA, fastFlag, timeSec, flags };
+}
+
+function getBand(score, max=30) {
+  const pct = score / max;
+  if (pct >= 0.867) return { label:'Excellent', cls:'bar-excellent' };
+  if (pct >= 0.700) return { label:'Strong', cls:'bar-strong' };
+  if (pct >= 0.533) return { label:'Moderate', cls:'bar-moderate' };
+  return { label:'Needs Development', cls:'bar-low' };
+}
+
+function getOverallBand(total) {
+  if (total >= 155) return { label:'Outstanding Profile', rec:'Strong Hire', badgeCls:'rec-strong-hire' };
+  if (total >= 135) return { label:'Strong Profile', rec:'Strong Hire', badgeCls:'rec-strong-hire' };
+  if (total >= 110) return { label:'Acceptable — Review in Interview', rec:'Potential / Pipeline', badgeCls:'rec-potential' };
+  if (total >= 90) return { label:'Concern Areas Present', rec:'Manual Review Required', badgeCls:'rec-review' };
+  return { label:'Low Fit for Current Roles', rec:'Do Not Advance Yet', badgeCls:'rec-no-advance' };
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// RESULTS RENDER
+// ═══════════════════════════════════════════════════════════════════
+function renderResults() {
+  const { scores, total, valAvg, allSame, highSA, fastFlag, timeSec } = calcScores();
+  const fname = document.getElementById('fname').value;
+  const lname = document.getElementById('lname').value;
+  const position = document.getElementById('position').value;
+
+  document.getElementById('res-name').textContent = `${fname} ${lname}`;
+  document.getElementById('res-total').textContent = total;
+
+  const band = getOverallBand(total);
+  document.getElementById('res-badge-wrap').innerHTML = `<div class="rec-badge ${band.badgeCls}">${band.rec}</div><p style="font-size:13px;color:var(--text-mid);margin-top:8px;">${band.label}</p>`;
+
+  // Dimension cards
+  let dimHtml = '';
+  DIMS.forEach(d => {
+    const s = scores[d];
+    const b = getBand(s);
+    const barPct = Math.round((s/30)*100);
+    dimHtml += `<div class="dim-card" data-dim="${d}">
+      <div class="dim-card-label">${DIM_LABELS[d]}</div>
+      <div class="dim-card-score">${s}<span style="font-size:16px;color:var(--text-soft)">/30</span></div>
+      <div class="dim-bar-wrap"><div class="dim-bar ${b.cls}" style="width:${barPct}%"></div></div>
+      <div class="dim-label-band" style="color:${b.cls==='bar-excellent'?'var(--green)':b.cls==='bar-strong'?'var(--sky)':b.cls==='bar-moderate'?'var(--warn)':'var(--danger)'}">${b.label}</div>
+    </div>`;
+  });
+  document.getElementById('dimGrid').innerHTML = dimHtml;
+
+  // Validation flags
+  const flags = [];
+  if (valAvg >= 4.6) flags.push('High average on validation questions (' + valAvg.toFixed(1) + '/5.0) — possible impression management');
+  if (allSame) flags.push('Uniform validation responses detected — possible careless responding');
+  if (highSA) flags.push('More than 85% of scored responses are "Strongly Agree" — review for acquiescence bias');
+  if (fastFlag) flags.push(`Assessment completed unusually fast (${timeSec}s) — responses may not be reflective`);
+
+  const flagPanel = document.getElementById('validationFlags');
+  if (flags.length > 0) {
+    flagPanel.innerHTML = `<div class="flag-panel"><h4>⚠ Validation Flags</h4>${flags.map(f=>`<div class="flag-item">${f}</div>`).join('')}</div>`;
+  } else {
+    flagPanel.innerHTML = `<div style="padding:14px 0;font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:var(--success);margin-bottom:24px;font-weight:600;">✓ No validation flags detected</div>`;
+  }
+
+  // Narrative
+  document.getElementById('narrativeText').textContent = generateNarrative(scores, total, fname, position, flags.length);
+
+  // Candidate statements panel
+  const sLabels = ['Why Join MAX-BCI','Desired Contribution','Opportunity Sought','Special Skills','Commitment Horizon'];
+  const sIds    = ['stmt-0','stmt-1','stmt-2','stmt-3',null];
+  const horizonEl = document.querySelector('input[name="horizon"]:checked');
+  const sValues = [
+    document.getElementById('stmt-0').value.trim(),
+    document.getElementById('stmt-1').value.trim(),
+    document.getElementById('stmt-2').value.trim(),
+    document.getElementById('stmt-3').value.trim(),
+    horizonEl ? horizonEl.value : '—'
+  ];
+  const horizonColors = { 'Long-Term Career': 'var(--teal)', 'Summer Internship': 'var(--amber)', 'Temporary / Seasonal': 'var(--coral)', 'Open to Discussion': 'var(--sky)' };
+  let stmtHtml = `<div class="stmt-results-wrap">
+    <h3 style="font-family:'Cormorant Garamond',serif;font-size:24px;font-weight:400;color:var(--navy-dark);margin-bottom:16px;padding-bottom:12px;border-bottom:3px solid var(--purple);">Candidate Statements</h3>`;
+  sLabels.forEach((lbl, i) => {
+    if (i < 4) {
+      stmtHtml += `<div class="res-stmt-card">
+        <div class="res-stmt-label">${lbl}</div>
+        <div class="res-stmt-text">${sValues[i] || '<em style="color:var(--text-soft)">No response</em>'}</div>
+      </div>`;
+    } else {
+      const hColor = horizonColors[sValues[4]] || 'var(--navy)';
+      stmtHtml += `<div class="res-stmt-card res-stmt-horizon">
+        <div class="res-stmt-label">${lbl}</div>
+        <div class="res-stmt-badge" style="background:${hColor}15;color:${hColor};border:2px solid ${hColor};padding:8px 20px;display:inline-block;border-radius:20px;font-weight:700;font-size:13px;letter-spacing:1px;margin-top:6px;">${sValues[4]}</div>
+      </div>`;
+    }
+  });
+  stmtHtml += '</div>';
+  document.getElementById('stmtResults').innerHTML = stmtHtml;
+
+  // Interview questions
+  const iqHtml = generateInterviewQs(scores);
+  document.getElementById('iqList').innerHTML = iqHtml;
+
+  // JSON export
+  const rec = flags.length >= 2 ? 'Manual Review Required' : band.rec;
+  const exportData = {
+    candidate: { name:`${fname} ${lname}`, email: document.getElementById('email').value, phone: document.getElementById('phone').value, position, school: document.getElementById('school').value, major: document.getElementById('major').value, gradYear: document.getElementById('gradyear').value },
+    statements: { whyJoin: sValues[0], contribution: sValues[1], opportunitySought: sValues[2], specialSkills: sValues[3], commitmentHorizon: sValues[4] },
+    assessment: { date: new Date().toISOString(), completionTimeSec: timeSec, overallScore: total, overallBand: band.label, recommendation: rec },
+    dimensions: Object.fromEntries(DIMS.map(d => [DIM_LABELS[d], { score: scores[d], band: getBand(scores[d]).label }])),
+    validation: { averageScore: +valAvg.toFixed(2), flags }
+  };
+  document.getElementById('jsonExport').textContent = JSON.stringify(exportData, null, 2);
+}
+
+function generateNarrative(scores, total, fname, position, flagCount) {
+  const topDims = DIMS.filter(d => scores[d] >= 24).map(d => DIM_LABELS[d].toLowerCase());
+  const lowDims = DIMS.filter(d => scores[d] < 18).map(d => DIM_LABELS[d].toLowerCase());
+  let text = '';
+  if (total >= 135) {
+    text = `${fname} presents a strong overall profile for the ${position} role at MAX-BCI. `;
+    if (topDims.length > 0) text += `Notable strengths appear in ${topDims.slice(0,2).join(' and ')}, suggesting a candidate who is well-suited to the structured, client-focused environment at Brickell CPA Inc. `;
+    if (lowDims.length > 0) text += `Interview questions should explore ${lowDims[0]} more closely. `;
+    text += flagCount > 0 ? 'Validation patterns warrant a brief discussion during the interview to confirm authenticity of responses.' : 'Response validity appears normal.';
+  } else if (total >= 110) {
+    text = `${fname} shows acceptable potential for the ${position} role. `;
+    text += `The interview should serve as the primary evaluation lens, focusing especially on `;
+    text += lowDims.length > 0 ? `${lowDims.join(', ')}, where assessment scores suggest areas to probe. ` : 'work habits, professional maturity, and coachability. ';
+    text += 'This candidate may develop well within the right mentorship environment.';
+  } else {
+    text = `${fname}'s profile suggests some misalignment with the expectations of the ${position} role at this stage. `;
+    text += 'A structured interview is recommended before advancing, with particular attention to accountability, reliability, and professional readiness. ';
+    text += 'This candidate may benefit from further academic or work experience before joining the team.';
+  }
+  return text;
+}
+
+function generateInterviewQs(scores) {
+  const qs = [];
+  if (scores.Reliability < 22) { qs.push('Tell us how you manage deadlines when you have multiple responsibilities at once.'); qs.push('Describe a time when you had to improve your organizational habits.'); }
+  if (scores.Analytical < 20) { qs.push('Walk me through how you check your work for accuracy before submitting it.'); qs.push('Tell me about a class or task where you had to interpret data or numbers.'); }
+  if (scores.Integrity < 22) { qs.push('Tell me about a time you made a mistake. How did you handle it, and what did you learn?'); qs.push('How do you respond when you notice an error that may affect a client or colleague?'); }
+  if (scores.Initiative < 20) { qs.push('Describe a time when you stepped up and contributed without being specifically asked.'); qs.push('What do you typically do when you finish your assigned work early?'); }
+  if (scores.Learning < 22) { qs.push('How do you respond when you receive feedback you disagree with?'); qs.push('Give an example of a skill you taught yourself. What motivated you?'); }
+  if (scores.Client < 22) { qs.push('How do you adjust your communication style when working with different types of people?'); qs.push('Describe a situation where someone was frustrated. How did you handle it?'); }
+  // Always add standard
+  qs.push('Why do you want to intern at MAX-BCI — Max Financial Group / Brickell CPA Inc — specifically?');
+  qs.push('Where do you see yourself professionally in three to five years?');
+  qs.push('What does professionalism mean to you in a client-service environment?');
+  return qs.map(q => `<div class="iq-item">${q}</div>`).join('');
+}
+
+function copyJSON() {
+  const text = document.getElementById('jsonExport').textContent;
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = document.querySelector('.copy-btn');
+    btn.textContent = '✓ Copied'; setTimeout(()=>btn.textContent='Copy JSON', 2000);
+  });
+}
+
+function resetAssessment() {
+  answers = {}; uploadStatus = [false,false,false,false,false]; startTime = Date.now();
+  ['fname','lname','email','phone','school','major','gpa'].forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
+  ['position','gradyear','avail'].forEach(id => { const el = document.getElementById(id); if(el) el.selectedIndex = 0; });
+  [0,1,2,3].forEach(i => { const el = document.getElementById(`stmt-${i}`); if(el) { el.value = ''; updateCounter(i); } });
+  document.querySelectorAll('input[name="horizon"]').forEach(r => r.checked = false);
+  document.querySelectorAll('.horizon-opt').forEach(el => el.classList.remove('selected'));
+  goToStep(0);
+}
+
+// Init
+renderQuestions('q-block-1',1,14);
+renderQuestions('q-block-2',15,28);
+renderQuestions('q-block-3',29,42);
+updateProgress();
+</script>
+<!-- Loading overlay -->
+<div id="submit-overlay" style="display:none; position:fixed; inset:0; z-index:999; background:rgba(14,37,84,0.72); backdrop-filter:blur(6px); flex-direction:column; align-items:center; justify-content:center; gap:20px;">
+  <div style="width:56px; height:56px; border:4px solid rgba(255,255,255,0.15); border-top-color:#E8321A; border-radius:50%; animation:spin 0.8s linear infinite;"></div>
+  <div style="font-family:'IBM Plex Sans',sans-serif; font-size:13px; letter-spacing:2px; text-transform:uppercase; color:white; font-weight:600;">Submitting Application…</div>
+  <div style="font-family:'IBM Plex Sans',sans-serif; font-size:11px; color:rgba(255,255,255,0.55);">Sending to <a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="09646871496468716f606768676a6068657d6c6864276a6664"
